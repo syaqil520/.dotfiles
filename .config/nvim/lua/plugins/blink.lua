@@ -31,7 +31,7 @@ return {
           },
         },
         documentation = {
-          auto_show = false,
+          auto_show = true,
           auto_show_delay_ms = 400,
         },
         list = {
@@ -109,7 +109,15 @@ return {
       snippets = { preset = "luasnip" },
 
       -- See :h blink-cmp-config-fuzzy for more information
-      fuzzy = { implementation = "prefer_rust" },
+      fuzzy = {
+        implementation = "prefer_rust",
+        sorts = {
+          "exact",
+          "score",
+          "sort_text",
+          "label",
+        },
+      },
 
       signature = {
         enabled = true,
