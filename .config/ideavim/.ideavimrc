@@ -1,0 +1,65 @@
+let mapleader = " "
+
+" --- options (ported from nvim options.lua) ---
+set number
+set relativenumber
+set scrolloff=10
+set ignorecase
+set smartcase
+set clipboard+=unnamedplus
+
+" --- motions ---
+" better up/down (cater to wrapline)
+nnoremap j gj
+nnoremap k gk
+vnoremap j gj
+vnoremap k gk
+
+" find and center
+nnoremap n nzzzv
+nnoremap N Nzzzv
+
+" center on half-page scroll / end of line
+nnoremap <C-d> <C-d>zz
+nnoremap <C-u> <C-u>zz
+nnoremap G Gzz
+
+" move window using ctrl+hjkl
+nnoremap <C-h> <C-w>h
+nnoremap <C-j> <C-w>j
+nnoremap <C-k> <C-w>k
+nnoremap <C-l> <C-w>l
+
+" move lines (IDE-aware reindent)
+vnoremap J :action MoveStatementDown<CR>
+vnoremap K :action MoveStatementUp<CR>
+
+" better indenting
+vnoremap < <gv
+vnoremap > >gv
+
+" select all
+nnoremap <C-a> ggVG
+
+" clear search highlight
+nnoremap <Esc> :nohlsearch<CR>
+
+" do things without affecting registers
+nnoremap x "_x
+nnoremap -d "_d
+nnoremap -D "_D
+vnoremap p "_dP
+nnoremap <leader>p "0p
+nnoremap <leader>P "0P
+
+nnoremap <leader>- :action SplitHorizontally<CR>
+nnoremap <leader>\| :action SplitVertically<CR>
+
+nnoremap <S-h> :action PreviousTab<CR>
+nnoremap <S-l> :action NextTab<CR>
+nnoremap <leader>bd :action CloseContent<CR>
+nnoremap <leader>bo :action CloseAllEditorsButActive<CR>
+
+nnoremap <C-_> :action ActivateTerminalToolWindow<CR>
+nnoremap <leader>gg :action ActivateCommitToolWindow<CR>
+nnoremap <leader><leader> :action GotoClass<CR>
