@@ -39,6 +39,9 @@ local options = {
       TbBufOn = {
         fg = "#61afef",
       },
+      -- NvimTreeCursorLine = {
+      --   bg = "one_bg2",
+      -- },
     },
     integrations = {
       "render-markdown",
