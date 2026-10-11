@@ -96,28 +96,6 @@ autocmd("BufWritePre", "auto_create_dir", nil, function(event)
   vim.fn.mkdir(vim.fn.fnamemodify(file, ":p:h"), "p")
 end)
 
--- Indentation rules → 2 spaces
-autocmd("FileType", "indentation", {
-  -- "html",
-  -- "javascript",
-  -- "typescript",
-  -- "vue",
-  -- "css",
-  -- "scss",
-  -- "dart",
-  -- "typescript.tsx",
-  -- "javascript.jsx",
-  -- "javascriptreact",
-  -- "typescriptreact",
-  -- "dart",
-  -- "json",
-  "lua",
-}, function()
-  vim.opt_local.tabstop = 2
-  vim.opt_local.softtabstop = 2
-  vim.opt_local.shiftwidth = 2
-end)
-
 -- Restore cursor shape on exit
 autocmd("VimLeave", "exit_cursor", nil, "set guicursor=a:ver90-blinkwait500-blinkon500-blinkoff250")
 
