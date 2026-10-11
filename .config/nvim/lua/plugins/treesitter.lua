@@ -43,7 +43,6 @@ return { -- Highlight, edit, and navigate code
         "gomod",
         "gowork",
         "gosum",
-        "gitignore",
         "prisma",
         "swift",
         "json5",
@@ -89,12 +88,9 @@ return { -- Highlight, edit, and navigate code
             return
           end
 
-          -- Check if this filetype is already handled by explicit opts.ensure_installed config
-          for _, filetypes in pairs(opts.ensure_installed) do
-            local ft_table = type(filetypes) == "table" and filetypes or { filetypes }
-            if vim.tbl_contains(ft_table, filetype) then
-              return -- Already handled above
-            end
+          -- Check if this filetype is already handled by the FileType autocmd above
+          if vim.tbl_contains(ts_filetypes, filetype) then
+            return
           end
 
           -- Get parser name based on filetype
