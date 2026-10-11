@@ -174,3 +174,7 @@ run = 'layout floating'
 [[on-window-detected]]
 if.app-id = 'com.apple.keychainaccess'
 run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.apple.dt.Devices'
+run = 'layout tiling'
