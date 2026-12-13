@@ -7,6 +7,9 @@ return {
     "TmuxNavigateRight",
     "TmuxNavigatePrevious",
   },
+  init = function()
+    vim.g.tmux_navigator_no_wrap = 1
+  end,
   keys = function()
     if vim.env.TERM_PROGRAM == "rex" and not vim.env.TMUX and vim.env.REX_BLOCK then
       return {}
