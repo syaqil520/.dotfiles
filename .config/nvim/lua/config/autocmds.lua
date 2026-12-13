@@ -14,7 +14,7 @@ autocmd({ "FocusGained", "TermClose", "TermLeave" }, "checktime", nil, function(
 end)
 
 autocmd("TextYankPost", "highlight_yank", "*", function()
-  vim.highlight.on_yank()
+  vim.hl.hl_op()
 end)
 
 autocmd("VimResized", "resize_splits", nil, function()
@@ -68,7 +68,7 @@ autocmd("FileType", "close_with_q", {
       vim.cmd("close")
       pcall(vim.api.nvim_buf_delete, event.buf, { force = true })
     end, {
-      buffer = event.buf,
+      buf = event.buf,
       silent = true,
       desc = "Quit buffer",
     })

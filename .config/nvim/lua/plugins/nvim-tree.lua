@@ -7,7 +7,7 @@ return {
     local function custom_on_attach(bufnr)
       local api = require("nvim-tree.api")
       api.map.on_attach.default(bufnr)
-      vim.keymap.del("n", "<c-e>", { buffer = bufnr })
+      vim.keymap.del("n", "<c-e>", { buf = bufnr })
     end
     local opts = {
       on_attach = custom_on_attach,
