@@ -3,6 +3,12 @@
 # background job or an agent running in another pane. No hooks or pane capture.
 set -eu
 
+name_only=0
+if [ "${1:-}" = --name ]; then
+  name_only=1
+  shift
+fi
+
 pane_pid=${1:-}
 command=${2:-}
 auto_rename=${3:-0}
@@ -44,8 +50,13 @@ case ${agent:-$command} in
   claude)   icon='󰚩'; name=claude ;;
   codex)    icon='󰘦'; name=codex ;;
   opencode) icon='󰆍'; name=opencode ;;
-  *)        icon=''; name=$command ;;
+  *)        [ "$name_only" = 0 ] || exit 0; icon=''; name=$command ;;
 esac
+
+if [ "$name_only" = 1 ]; then
+  printf '%s\n' "$name"
+  exit 0
+fi
 
 printf '%s ' "$icon"
 if [ "$auto_rename" = 1 ]; then printf '%s' "$name"; fi

@@ -25,13 +25,32 @@ path_rows() {
   done
 }
 
-if [ "${1:-}" = path-rows ]; then
-  path_rows "$2"
-  exit 0
-fi
+agent_rows() {
+  # Use a non-whitespace separator so read preserves empty status fields.
+  sep=$(printf '\037')
+  detector=${0%/*}/agent-tab.sh
+  tmux list-panes -a -F "#{pane_dead}${sep}#{session_id}:#{window_id}.#{pane_id}${sep}#{pane_program_name}${sep}#{pane_program_state}${sep}#{pane_pid}${sep}#{pane_current_command}${sep}#{session_name}:#{window_index}.#{pane_index} #{window_name}" |
+    while IFS="$sep" read -r dead target app state pid command location; do
+      [ "$dead" = 0 ] || continue
+      if [ -z "$app" ]; then
+        app=$(sh "$detector" --name "$pid" "$command")
+        [ -n "$app" ] || continue
+        state=unknown
+      fi
+      printf 'agent\t%s\t%s / %s · %s\n' "$target" "$location" "$app" "${state:-unknown}"
+    done
+}
 
+case ${1:-} in
+  path-rows) path_rows "$2"; exit 0 ;;
+  agents) agent_rows; exit $? ;;
+esac
+
+# Keep the row type and raw target separate from the displayed label.
+SESH_FZF_FORMAT=$(printf '{source}\t{session}\t{name}')
+SESH_FZF_PATH_FORMAT=$(printf 'path\t{}\t{}')
 SESH_TMUX_PICKER_SCRIPT=$0
-export SESH_TMUX_PICKER_SCRIPT
+export SESH_FZF_FORMAT SESH_FZF_PATH_FORMAT SESH_TMUX_PICKER_SCRIPT
 
 shortcut_badges() {
   size=$(stty size 2>/dev/null </dev/tty) || size=
@@ -42,10 +61,10 @@ shortcut_badges() {
   set -- '^A' '󰀻' all     '97;175;239' \
          '^T' '' tmux    '86;182;194' \
          '^G' '' configs '198;120;221' \
-         '^X' '' zoxide  '152;195;121' \
          '^D' '󰆴' kill    '224;108;117' \
          '^F' '' find    '231;198;135' \
-         '^O' '' other   '222;140;146'
+         '^O' '' other   '222;140;146' \
+         '^E' '󰚩' agents  '209;154;102'
   while [ "$#" -gt 0 ]; do
     printf '\033[38;2;30;34;42;48;2;%sm%s%s%s%s%s\033[0m ' \
       "$4" "$1" "$gap" "$2" "$gap" "$3"
@@ -54,18 +73,20 @@ shortcut_badges() {
 }
 
 pick_session() {
-  sesh list --icons | fzf --layout=reverse --no-border \
+  sesh list --icons --format "$SESH_FZF_FORMAT" | fzf --layout=reverse --no-border \
     --no-sort --ansi --prompt '⚡  ' \
+    --delimiter '\t' --with-nth 3.. --accept-nth 1,2 \
     --header "$(shortcut_badges)" \
     --bind 'tab:down,btab:up' \
-    --bind 'ctrl-o:become(printf "\topen-path\n")' \
-    --bind 'ctrl-a:change-prompt(⚡  )+reload(sesh list --icons)' \
-    --bind 'ctrl-t:change-prompt(🪟  )+reload(sesh list -t --icons)' \
-    --bind 'ctrl-g:change-prompt(⚙️  )+reload(sesh list -c --icons)' \
-    --bind 'ctrl-x:change-prompt(📁  )+reload(sesh list -z --icons)' \
-    --bind 'ctrl-f:change-prompt(🔎  )+reload(fd -H -d 2 -t d -E .Trash . "$HOME")' \
-    --bind 'ctrl-d:execute(tmux kill-session -t {2..})+change-prompt(⚡  )+reload(sesh list --icons)' \
-    --preview-window 'right,55%,<97(down,40%)' --preview 'sesh preview {}'
+    --bind 'ctrl-o:become(printf "prompt-path\t\n")' \
+    --bind 'ctrl-a:change-prompt(⚡  )+reload(sesh list --icons --format "$SESH_FZF_FORMAT")' \
+    --bind 'ctrl-t:change-prompt(🪟  )+reload(sesh list -t --icons --format "$SESH_FZF_FORMAT")' \
+    --bind 'ctrl-g:change-prompt(⚙️  )+reload(sesh list -c --icons --format "$SESH_FZF_FORMAT")' \
+    --bind 'ctrl-f:change-prompt(🔎  )+reload(fd -H -d 2 -t d -E .Trash --format "$SESH_FZF_PATH_FORMAT" . "$HOME")' \
+    --bind 'ctrl-e:change-prompt(🤖  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" agents)' \
+    --bind 'ctrl-d:execute-silent(if [ {1} = tmux ] || [ {1} = running ]; then tmux kill-session -t ={2}; fi)+change-prompt(⚡  )+reload(sesh list --icons --format "$SESH_FZF_FORMAT")' \
+    --preview-window 'right,55%,<97(down,40%)' \
+    --preview 'if [ {1} = agent ]; then printf "%s\n\nEnter focuses this pane.\n" {3..}; else sesh preview -- {2}; fi'
 }
 
 browse_paths() {
@@ -117,17 +138,20 @@ Not a directory: $path"
   done
 }
 
-open_path_marker=$(printf '\topen-path')
+tab=$(printf '\t')
 while :; do
   selection=$(pick_session) || case $? in
     1|130) exit 0 ;; # No match or cancelled.
     *) break ;;
   esac
   [ -n "$selection" ] || exit 0
-  if [ "$selection" != "$open_path_marker" ]; then
-    sesh connect -- "$selection" && exit 0
-    break
-  fi
+  source=${selection%%"$tab"*}
+  target=${selection#*"$tab"}
+  case $source in
+    agent) tmux switch-client -t "$target" && exit 0; break ;;
+    prompt-path) ;;
+    *) sesh connect -- "$target" && exit 0; break ;;
+  esac
   open_path
   case $? in
     0) exit 0 ;;
