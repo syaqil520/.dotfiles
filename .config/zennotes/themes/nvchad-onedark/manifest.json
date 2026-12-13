@@ -1,0 +1,10 @@
+{
+  "name": "NvChad OneDark",
+  "author": "NvChad (ZenNotes port)",
+  "version": "1.0.0",
+  "description": "NvChad Base46 OneDark: charcoal backgrounds and blue accents, matching Neovim.",
+  "modes": "dark",
+  "preview": {
+    "dark": "#61afef"
+  }
+}

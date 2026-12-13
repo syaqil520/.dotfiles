@@ -1,0 +1,55 @@
+/* NvChad Base46 OneDark, adapted to ZenNotes' RGB tokens.
+ * https://github.com/NvChad/base46/blob/master/lua/base46/themes/onedark.lua
+ */
+:root[data-theme-mode="dark"] {
+  color-scheme: dark;
+
+  /* Match the font used by Neovim in Ghostty. */
+  --nvchad-font: "JetBrainsMonoNL Nerd Font", ui-monospace, Menlo, monospace;
+  --z-interface-font: var(--nvchad-font);
+  --z-text-font: var(--nvchad-font);
+  --z-mono-font: var(--nvchad-font);
+
+  --z-bg: 30 34 42;        /* black: Neovim's editor background */
+  --z-bg-softer: 27 31 39; /* darker_black */
+  --z-bg-1: 37 41 49;     /* black2 */
+  --z-bg-2: 45 49 57;     /* lightbg */
+  --z-bg-3: 53 59 69;     /* one_bg2 */
+  --z-bg-4: 66 70 78;     /* grey */
+
+  --z-fg: 171 178 191;    /* white: Neovim's editor foreground */
+  --z-fg-1: 200 204 212;  /* base07 */
+  --z-fg-2: 182 189 202;  /* base06 */
+  --z-grey-2: 171 178 191;
+  --z-grey-1: 129 161 193; /* nord_blue, for readable secondary labels */
+  --z-grey-0: 111 115 123; /* grey_fg2 */
+  --z-grey-dim: 86 92 100; /* grey_fg */
+
+  --z-accent: 97 175 239;
+  --z-accent-soft: 163 184 239;
+  --z-accent-muted: 81 154 186;
+  --z-red: 224 108 117;
+  --z-green: 152 195 121;
+  --z-yellow: 231 199 135;
+  --z-blue: 97 175 239;
+  --z-purple: 222 152 253;
+  --z-aqua: 86 182 194;
+  --z-shadow: 0 0 0;
+  --nvchad-statusline: 34 38 46; /* statusline_bg */
+}
+
+/* Replace ZenNotes' glass layers and sidebar tint with solid NvChad surfaces. */
+:root[data-theme="custom-nvchad-onedark"][data-theme-mode="dark"] #root {
+  background: rgb(var(--z-bg));
+}
+
+:root[data-theme="custom-nvchad-onedark"][data-theme-mode="dark"]
+  :is(.glass-sidebar, .glass-column, .glass-column .glass-header) {
+  background: rgb(var(--z-bg-softer));
+  backdrop-filter: none;
+}
+
+:root[data-theme="custom-nvchad-onedark"][data-theme-mode="dark"] .glass-titlebar {
+  background: rgb(var(--nvchad-statusline));
+  backdrop-filter: none;
+}
