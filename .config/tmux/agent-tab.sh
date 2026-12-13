@@ -3,18 +3,29 @@
 # background job or an agent running in another pane. No hooks or pane capture.
 set -eu
 
-name_only=0
-if [ "${1:-}" = --name ]; then
-  name_only=1
-  shift
-fi
+mode=label
+case ${1:-} in
+  --name) mode=name; shift ;;
+  --batch) mode=batch; shift ;; # Read PID<TAB>command, return PID<TAB>agent.
+esac
 
 pane_pid=${1:-}
 command=${2:-}
 auto_rename=${3:-0}
-case $pane_pid in ''|*[!0-9]*) exit 0 ;; esac
+tab=$(printf '\t')
 
-agent=$(LC_ALL=C ps -ww -axo pid=,pgid=,tpgid=,args= | LC_ALL=C awk -v pane="$pane_pid" '
+scan_agents() {
+  {
+    if [ "$mode" = batch ]; then
+      while IFS="$tab" read -r pid cmd; do
+        case $pid in ''|*[!0-9]*) continue ;; esac
+        printf 'pane\t%s\t%s\n' "$pid" "$cmd"
+      done
+    else
+      printf 'pane\t%s\t%s\n' "$pane_pid" "$command"
+    fi
+    LC_ALL=C ps -ww -axo pid=,pgid=,tpgid=,args=
+  } | LC_ALL=C awk '
   function basename(arg) { sub(/^.*\//, "", arg); return arg }
   function identity(arg) {
     arg = basename(arg)
@@ -23,8 +34,13 @@ agent=$(LC_ALL=C ps -ww -axo pid=,pgid=,tpgid=,args= | LC_ALL=C awk -v pane="$pa
     if (arg ~ /^(pi|claude|codex|opencode)$/) return arg
     return ""
   }
+  /^pane\t/ {
+    split($0, input, "\t")
+    commands[input[2]] = input[3]
+    next
+  }
   {
-    if ($1 == pane) foreground = $3
+    if ($1 in commands) foreground[$1] = $3
     if ($2 <= 0 || $2 != $3) next
     name = identity($4)
     if (!name && basename($4) ~ /^(node|bun|deno)$/) {
@@ -41,19 +57,33 @@ agent=$(LC_ALL=C ps -ww -axo pid=,pgid=,tpgid=,args= | LC_ALL=C awk -v pane="$pa
     }
     if (name && (!($2 in found) || $1 == $2)) found[$2] = name
   }
-  END { if (foreground > 0 && foreground in found) print found[foreground] }
-')
+  END {
+    for (pid in commands) {
+      pgid = foreground[pid]
+      name = pgid > 0 ? found[pgid] : ""
+      # Native commands already expose their names to tmux, even if ps fails.
+      if (!name && commands[pid] ~ /^(pi|claude|codex|opencode)$/) name = commands[pid]
+      if (name) printf "%s\t%s\n", pid, name
+    }
+  }'
+}
 
-# Native binaries already expose their names to tmux; also works if ps fails.
-case ${agent:-$command} in
+if [ "$mode" = batch ]; then
+  scan_agents
+  exit 0
+fi
+case $pane_pid in ''|*[!0-9]*) exit 0 ;; esac
+match=$(scan_agents)
+
+case ${match#*"$tab"} in
   pi)       icon='󰐫'; name=pi ;;
   claude)   icon='󰚩'; name=claude ;;
   codex)    icon='󰘦'; name=codex ;;
   opencode) icon='󰆍'; name=opencode ;;
-  *)        [ "$name_only" = 0 ] || exit 0; icon=''; name=$command ;;
+  *)        [ "$mode" = label ] || exit 0; icon=''; name=$command ;;
 esac
 
-if [ "$name_only" = 1 ]; then
+if [ "$mode" = name ]; then
   printf '%s\n' "$name"
   exit 0
 fi

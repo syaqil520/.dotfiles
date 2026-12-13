@@ -21,3 +21,9 @@ Stow stops when it encounters an existing file it can't link, such as a local `~
 - Open AeroSpace, Karabiner-Elements, and Docker Desktop and approve any macOS permissions they need. AeroSpace Swipe also needs Accessibility access.
 - Install [Rex](https://www.superlogical.com/rex/download) separately if you use it.
 - Set up what you need for development: Xcode and its SDKs for iOS, the Android SDK from Android Studio, and your project’s Ruby version via `rbenv`. The Firefox `browser/user.js` is not linked automatically; copy it into the Firefox profile where you want to apply it.
+
+## Coding agents in tmux
+
+- **Live agent picker (`Ctrl+x a`, or `Cmd+Shift+A` in Ghostty):** Find Pi, Claude Code, Codex, and OpenCode across tmux sessions, with blocked agents first. Each row shows the agent, state, pane location, and any reported request or activity. The preview adds the working directory, Git branch, and recent terminal output. `Enter` jumps to that exact pane; `Esc` closes the popup. It only opens when you ask for it.
+- **Filter or refresh:** `Ctrl+a` all, `Ctrl+b` blocked, `Ctrl+w` working, `Ctrl+d` done, `Ctrl+l` idle, `Ctrl+e` errors, `Ctrl+u` unknown, `Ctrl+r` refresh. Type to search within the current filter. Status details come from tmux's OSC 7501 support and the CLI's reports. Without a report, detected agents show as unknown, except for recognized Claude permission prompts.
+- **Reply without jumping (`Ctrl+o`):** Review the blocked prompt. Recognized Claude permission menus offer **Allow once**, **Deny**, and **Cancel prompt**, never persistent grants. For other agents reporting a blocked state, send a navigation key to move the selection; the review stays open and shows the updated prompt. Choose **Send Enter** to submit or **Send Escape** to send Esc to the agent. **Back** sends nothing. For free-text answers or prompts the picker can't identify, jump to the pane.
