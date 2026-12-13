@@ -6,8 +6,16 @@ RCS
 
 vscode/
 ^/setup_macos\.sh$
+^/Brewfile$
 ^/browser$
 ^/wallpaper$
+\.claude
+\.DS_Store
+\.luarc\.json
+.+\.bak
+^/\.config/gh/hosts\.yml$
+^/\.config/karabiner/automatic_backups$
+^/\.config/tmux/plugins$
 
 CVS
 \.\#.+       # CVS conflict files / emacs lock files

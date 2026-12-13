@@ -8,9 +8,10 @@ fi
 export LC_ALL=en_US.UTF-8
 export LANG=en_US.UTF-8
 
-if [[ -f "/opt/homebrew/bin/brew" ]] then
-  # If you're using macOS, you'll want this enabled
+if [[ -x /opt/homebrew/bin/brew ]]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [[ -x /usr/local/bin/brew ]]; then
+  eval "$(/usr/local/bin/brew shellenv)"
 fi
 
 # setup zinit package manager
@@ -102,17 +103,15 @@ sp() {
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
-# Created by `pipx` on 2025-08-05 16:52:01
-export PATH="$PATH:/Users/syaqilaizat/.local/bin"
-
-# opencode
-export PATH=/Users/syaqilaizat/.opencode/bin:$PATH
+# Standalone tool installs (Homebrew tools are already on PATH).
+export PATH="$HOME/.local/bin:$PATH"
+[[ ! -d "$HOME/.opencode/bin" ]] || export PATH="$HOME/.opencode/bin:$PATH"
 
 # shell integration
 eval "$(zoxide init --cmd cd zsh)"
 eval "$(fzf --zsh)"
 eval "$(rbenv init - --no-rehash zsh)"
-eval "$(~/.local/bin/mise activate zsh)"
+eval "$(mise activate zsh)"
 
 # set editor as nvim
 export EDITOR="nvim"
