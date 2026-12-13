@@ -41,9 +41,32 @@ agent_rows() {
     done
 }
 
+agent_preview() {
+  # The picker target is session:window.pane. Use the exact pane ID.
+  pane=${1##*.}
+  cwd=$(tmux display-message -p -t "$pane" '#{pane_current_path}' 2>/dev/null)
+  if [ -z "$cwd" ]; then
+    printf 'Pane is no longer available.\n'
+    return
+  fi
+
+  printf '%s\n' "$cwd"
+  if repo=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null); then
+    branch=$(git -C "$cwd" symbolic-ref --quiet --short HEAD 2>/dev/null) ||
+      branch=$(git -C "$cwd" rev-parse --short HEAD 2>/dev/null)
+    printf '%s · %s\n' "${repo##*/}" "$branch"
+  fi
+  printf '\nRecent output (Enter focuses this pane)\n\n'
+  # No -e: do not include terminal escape sequences. Drop trailing blank
+  # screen rows before taking the tail so short output isn't pushed away.
+  tmux capture-pane -p -J -S -60 -t "$pane" 2>/dev/null |
+    awk '{ lines[NR] = $0 } NF { last = NR } END { for (i = (last > 40 ? last - 39 : 1); i <= last; i++) print lines[i] }'
+}
+
 case ${1:-} in
   path-rows) path_rows "$2"; exit 0 ;;
   agents) agent_rows; exit $? ;;
+  agent-preview) agent_preview "$2" | LC_ALL=C tr -d '\000-\010\013-\037\177'; exit $? ;;
 esac
 
 # Keep the row type and raw target separate from the displayed label.
@@ -64,7 +87,8 @@ shortcut_badges() {
          '^D' '󰆴' kill    '224;108;117' \
          '^F' '' find    '231;198;135' \
          '^O' '' other   '222;140;146' \
-         '^E' '󰚩' agents  '209;154;102'
+         '^E' '󰚩' agents  '209;154;102' \
+         '^R' '󰑙' resume  '152;195;121'
   while [ "$#" -gt 0 ]; do
     printf '\033[38;2;30;34;42;48;2;%sm%s%s%s%s%s\033[0m ' \
       "$4" "$1" "$gap" "$2" "$gap" "$3"
@@ -73,6 +97,7 @@ shortcut_badges() {
 }
 
 pick_session() {
+  # Quote tmux's exact-match "=" prefix so zsh doesn't expand it as a command path.
   sesh list --icons --format "$SESH_FZF_FORMAT" | fzf --layout=reverse --no-border \
     --no-sort --ansi --prompt '⚡  ' \
     --delimiter '\t' --with-nth 3.. --accept-nth 1,2 \
@@ -84,9 +109,27 @@ pick_session() {
     --bind 'ctrl-g:change-prompt(⚙️  )+reload(sesh list -c --icons --format "$SESH_FZF_FORMAT")' \
     --bind 'ctrl-f:change-prompt(🔎  )+reload(fd -H -d 2 -t d -E .Trash --format "$SESH_FZF_PATH_FORMAT" . "$HOME")' \
     --bind 'ctrl-e:change-prompt(🤖  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" agents)' \
-    --bind 'ctrl-d:execute-silent(if [ {1} = tmux ] || [ {1} = running ]; then tmux kill-session -t ={2}; fi)+change-prompt(⚡  )+reload(sesh list --icons --format "$SESH_FZF_FORMAT")' \
+    --bind 'ctrl-r:become(printf "resume\t\n")' \
+    --bind 'ctrl-d:execute-silent(if [ {1} = tmux ] || [ {1} = running ]; then tmux kill-session -t "="{2}; fi)+change-prompt(⚡  )+reload(sesh list --icons --format "$SESH_FZF_FORMAT")' \
     --preview-window 'right,55%,<97(down,40%)' \
-    --preview 'if [ {1} = agent ]; then printf "%s\n\nEnter focuses this pane.\n" {3..}; else sesh preview -- {2}; fi'
+    --preview 'if [ {1} = agent ]; then sh "$SESH_TMUX_PICKER_SCRIPT" agent-preview {2}; else sesh preview -- {2}; fi'
+}
+
+open_resume() {
+  choices=$(
+    for app in pi claude opencode codex; do
+      command -v "$app" >/dev/null && printf '%s\n' "$app"
+    done
+  )
+  if [ -z "$choices" ]; then
+    printf 'No supported agent CLI found on PATH (Pi, Claude Code, OpenCode, Codex).\n' >&2
+    return 1
+  fi
+
+  app=$(printf '%s\n' "$choices" | fzf --no-multi --no-sort --layout=reverse \
+    --prompt 'Resume › ' --header "Choose an agent to browse saved conversations in $PWD") || return 2
+  # A new window leaves the restored shell and any running agents untouched.
+  tmux new-window -n "$app resume" -c "$PWD" /bin/sh "${0%/*}/agent-resume.sh" "$app" "$PWD"
 }
 
 browse_paths() {
@@ -149,10 +192,10 @@ while :; do
   target=${selection#*"$tab"}
   case $source in
     agent) tmux switch-client -t "$target" && exit 0; break ;;
-    prompt-path) ;;
+    resume) open_resume ;;
+    prompt-path) open_path ;;
     *) sesh connect -- "$target" && exit 0; break ;;
   esac
-  open_path
   case $? in
     0) exit 0 ;;
     2) continue ;;
