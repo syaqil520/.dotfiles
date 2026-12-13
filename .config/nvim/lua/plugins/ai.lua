@@ -1,6 +1,9 @@
 return {
   {
     "folke/sidekick.nvim",
+    enabled = function()
+      return vim.env.TMUX ~= nil and vim.env.TMUX ~= ""
+    end,
     opts = {
       nes = { enabled = false },
       cli = {

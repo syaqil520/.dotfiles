@@ -4,6 +4,11 @@ return {
     priority = 1000,
     lazy = false,
     init = function()
+      -- Rex supports Kitty graphics, but Snacks does not recognize it yet.
+      if vim.env.TERM_PROGRAM == "rex" and vim.env.SNACKS_KITTY == nil then
+        vim.env.SNACKS_KITTY = "1"
+      end
+
       vim.api.nvim_create_autocmd("User", {
         pattern = "VeryLazy",
         callback = function()

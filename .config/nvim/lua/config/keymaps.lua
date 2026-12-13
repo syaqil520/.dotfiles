@@ -13,11 +13,29 @@ map({ "n", "x" }, "<Down>", "v:count == 0 ? 'gj' : 'j'", { desc = "Down", expr =
 map({ "n", "x" }, "k", "v:count == 0 ? 'gk' : 'k'", { desc = "Up", expr = true, silent = true })
 map({ "n", "x" }, "<Up>", "v:count == 0 ? 'gk' : 'k'", { desc = "Up", expr = true, silent = true })
 
--- Move to window using the <ctrl> hjkl keys
-map("n", "<C-h>", "<C-w>h", { desc = "Go to Left Window", remap = true })
-map("n", "<C-j>", "<C-w>j", { desc = "Go to Lower Window", remap = true })
-map("n", "<C-k>", "<C-w>k", { desc = "Go to Upper Window", remap = true })
-map("n", "<C-l>", "<C-w>l", { desc = "Go to Right Window", remap = true })
+-- Only cross into Rex from a Rex terminal that isn't running tmux.
+local rex_pane = vim.env.TERM_PROGRAM == "rex" and not vim.env.TMUX and vim.env.REX_BLOCK
+for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
+  local lhs = "<C-" .. key .. ">"
+  if rex_pane then
+    map("n", lhs, function()
+      if vim.fn.winnr(key) ~= vim.fn.winnr() then
+        vim.cmd.wincmd(key)
+      else
+        local command = { "rex", "do", "--block", rex_pane, "focus_unless_zoomed", "direction=" .. direction }
+        vim.system(command, { text = true }, function(result)
+          if result.code ~= 0 then
+            vim.schedule(function()
+              vim.notify(vim.trim(result.stderr), vim.log.levels.WARN)
+            end)
+          end
+        end)
+      end
+    end, { desc = "Navigate " .. direction .. " (Neovim or Rex)" })
+  else
+    map("n", lhs, "<C-w>" .. key, { desc = "Go to Window " .. direction, remap = true })
+  end
+end
 
 -- Quit neovim
 map("n", "<leader>qq", "<cmd>qa<CR>", { desc = "Quit All" })
