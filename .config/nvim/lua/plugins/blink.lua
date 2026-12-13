@@ -122,7 +122,7 @@ return {
       signature = {
         enabled = true,
         trigger = {
-          -- start with auto-popup off; toggle with <leader>uS
+          -- toggle with <leader>uS
           enabled = false,
         },
         window = {

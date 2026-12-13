@@ -5,10 +5,8 @@ M.servers = {
     filetypes = {
       "javascript",
       "javascriptreact",
-      "javascript.jsx",
       "typescript",
       "typescriptreact",
-      "typescript.tsx",
     },
     settings = {
       complete_function_calls = true,
@@ -82,8 +80,49 @@ M.servers = {
   },
   jsonls = {},
   marksman = {},
-  tailwindcss = {},
-  yamlls = {},
+  tailwindcss = {
+    -- Use Neovim filetype names rather than the upstream editor aliases.
+    filetypes = {
+      "astro",
+      "blade",
+      "clojure",
+      "eelixir",
+      "elixir",
+      "eruby",
+      "haml",
+      "handlebars",
+      "heex",
+      "html",
+      "htmlangular",
+      "htmldjango",
+      "liquid",
+      "markdown",
+      "markdown.mdx",
+      "mustache",
+      "php",
+      "razor",
+      "templ",
+      "twig",
+      "css",
+      "less",
+      "sass",
+      "scss",
+      "stylus",
+      "javascript",
+      "javascriptreact",
+      "rescript",
+      "typescript",
+      "typescriptreact",
+      "vue",
+      "svelte",
+    },
+    settings = {
+      tailwindCSS = {
+        includeLanguages = { ["markdown.mdx"] = "mdx" },
+      },
+    },
+  },
+  yamlls = { filetypes = { "yaml", "yaml.docker-compose", "yaml.gitlab" } },
   taplo = {
     settings = {
       taplo = {

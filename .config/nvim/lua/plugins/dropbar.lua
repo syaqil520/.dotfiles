@@ -1,4 +1,9 @@
 return {
   "Bekaboo/dropbar.nvim",
-  opts = {},
+  opts = {
+    sources = {
+      lsp = { max_depth = 4 },
+      treesitter = { max_depth = 4 },
+    },
+  },
 }
