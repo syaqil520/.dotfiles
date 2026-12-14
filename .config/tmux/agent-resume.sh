@@ -33,6 +33,7 @@ resume() {
     claude) claude --resume ;;
     opencode) resume_opencode ;;
     codex) codex resume ;;
+    cursor-agent) cursor-agent ls ;;
     *) printf 'Unsupported agent: %s\n' "$1" >&2; return 1 ;;
   esac
 }

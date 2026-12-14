@@ -17,6 +17,7 @@ SCRIPT = Path(__file__).resolve()
 AGENTS = {
     "pi": ("󰐫", "Pi"), "claude": ("󰚩", "Claude"),
     "codex": ("󰘦", "Codex"), "opencode": ("󰆍", "OpenCode"),
+    "cursor-agent": ("󰆉", "Cursor"),
 }
 STATES = {
     "blocked": ("?", "e7c787", "b"), "error": ("!", "e06c75", "e"),
@@ -282,7 +283,7 @@ def send_reply(target, pane, keys):
     if not re.fullmatch(r"[a-zA-Z0-9_.+/-]+", pane.command):
         return
     identity = f"#{{==:#{{pane_pid}}:#{{pane_current_command}},{pane.pid}:{pane.command}}}"
-    condition = "#{&&:" + identity + ",#{==:#{pane_dead}#{pane_in_mode}#{pane_input_off},000}}}"
+    condition = "#{&&:" + identity + ",#{==:#{pane_dead}#{pane_in_mode}#{pane_input_off},000}}"
     subprocess.run(["tmux", "if-shell", "-F", "-t", pane_id, condition,
                     f"send-keys -t {pane_id} {' '.join(keys)}"], check=True)
 

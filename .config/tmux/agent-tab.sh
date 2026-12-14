@@ -31,7 +31,7 @@ scan_agents() {
     arg = basename(arg)
     sub(/\.(js|mjs|cjs|exe)$/, "", arg)
     if (arg == "pi-coding-agent") return "pi"
-    if (arg ~ /^(pi|claude|codex|opencode)$/) return arg
+    if (arg ~ /^(pi|claude|codex|opencode|cursor-agent)$/) return arg
     return ""
   }
   /^pane\t/ {
@@ -52,6 +52,8 @@ scan_agents() {
         # Some npm launchers use a generic filename like cli.js.
         if (!name && $i ~ /\/@(earendil-works|mariozechner)\/pi-coding-agent\/.*\.(js|mjs|cjs)$/) name = "pi"
         if (!name && $i ~ /\/@anthropic-ai\/claude-code\/.*\.(js|mjs|cjs)$/) name = "claude"
+        # The official agent/cursor-agent launchers can exec a bundled Node.
+        if (!name && $i ~ /\/cursor-agent\/versions\/[^\/]+\/index\.js$/) name = "cursor-agent"
         break
       }
     }
@@ -62,7 +64,7 @@ scan_agents() {
       pgid = foreground[pid]
       name = pgid > 0 ? found[pgid] : ""
       # Native commands already expose their names to tmux, even if ps fails.
-      if (!name && commands[pid] ~ /^(pi|claude|codex|opencode)$/) name = commands[pid]
+      if (!name) name = identity(commands[pid])
       if (name) printf "%s\t%s\n", pid, name
     }
   }'
@@ -74,19 +76,21 @@ if [ "$mode" = batch ]; then
 fi
 case $pane_pid in ''|*[!0-9]*) exit 0 ;; esac
 match=$(scan_agents)
+app=${match#*"$tab"}
 
-case ${match#*"$tab"} in
+if [ "$mode" = name ]; then
+  [ -z "$app" ] || printf '%s\n' "$app"
+  exit 0
+fi
+
+case $app in
   pi)       icon='󰐫'; name=pi ;;
   claude)   icon='󰚩'; name=claude ;;
   codex)    icon='󰘦'; name=codex ;;
   opencode) icon='󰆍'; name=opencode ;;
-  *)        [ "$mode" = label ] || exit 0; icon=''; name=$command ;;
+  cursor-agent) icon='󰆉'; name=cursor ;;
+  *)        icon=''; name=$command ;;
 esac
-
-if [ "$mode" = name ]; then
-  printf '%s\n' "$name"
-  exit 0
-fi
 
 printf '%s ' "$icon"
 if [ "$auto_rename" = 1 ]; then printf '%s' "$name"; fi

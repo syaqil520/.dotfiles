@@ -63,17 +63,34 @@ agent_preview() {
     awk '{ lines[NR] = $0 } NF { last = NR } END { for (i = (last > 40 ? last - 39 : 1); i <= last; i++) print lines[i] }'
 }
 
+session_rows() {
+  tab=$(printf '\t')
+  # Preserve Sesh's order, filtering, and labels. Replace running names with
+  # tmux IDs before they reach fzf, so names like $0 cannot target another session.
+  {
+    tmux list-sessions -F "#{session_id}${tab}#{session_name}"
+    sesh list --no-cache --icons --format "{source}${tab}{session}${tab}{name}" "$@"
+  } | awk -F "$tab" -v OFS="$tab" '
+    $1 ~ /^\$[0-9]+$/ { ids[substr($0, length($1) + 2)] = $1; next }
+    $1 == "tmux" || $1 == "running" {
+      if ($2 in ids) print $1, ids[$2], substr($0, length($1) + length($2) + 3)
+      next
+    }
+    { print }
+  '
+}
+
 case ${1:-} in
   path-rows) path_rows "$2"; exit 0 ;;
+  session-rows) shift; session_rows "$@"; exit $? ;;
   agents) agent_rows; exit $? ;;
   agent-preview) agent_preview "$2" | LC_ALL=C tr -d '\000-\010\013-\037\177'; exit $? ;;
 esac
 
-# Keep the row type and raw target separate from the displayed label.
-SESH_FZF_FORMAT=$(printf '{source}\t{session}\t{name}')
+# Keep the row type and target separate from the displayed label.
 SESH_FZF_PATH_FORMAT=$(printf 'path\t{}\t{}')
 SESH_TMUX_PICKER_SCRIPT=$0
-export SESH_FZF_FORMAT SESH_FZF_PATH_FORMAT SESH_TMUX_PICKER_SCRIPT
+export SESH_FZF_PATH_FORMAT SESH_TMUX_PICKER_SCRIPT
 
 shortcut_badges() {
   size=$(stty size 2>/dev/null </dev/tty) || size=
@@ -97,32 +114,31 @@ shortcut_badges() {
 }
 
 pick_session() {
-  # Quote tmux's exact-match "=" prefix so zsh doesn't expand it as a command path.
-  sesh list --icons --format "$SESH_FZF_FORMAT" | fzf --layout=reverse --no-border \
-    --no-sort --ansi --prompt '⚡  ' \
+  session_rows | fzf --layout=reverse --no-border \
+    --no-multi --no-sort --ansi --with-shell '/bin/sh -c' --prompt '⚡  ' \
     --delimiter '\t' --with-nth 3.. --accept-nth 1,2 \
     --header "$(shortcut_badges)" \
     --bind 'tab:down,btab:up' \
     --bind 'ctrl-o:become(printf "prompt-path\t\n")' \
-    --bind 'ctrl-a:change-prompt(⚡  )+reload(sesh list --icons --format "$SESH_FZF_FORMAT")' \
-    --bind 'ctrl-t:change-prompt(🪟  )+reload(sesh list -t --icons --format "$SESH_FZF_FORMAT")' \
-    --bind 'ctrl-g:change-prompt(⚙️  )+reload(sesh list -c --icons --format "$SESH_FZF_FORMAT")' \
+    --bind 'ctrl-a:change-prompt(⚡  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" session-rows)' \
+    --bind 'ctrl-t:change-prompt(🪟  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" session-rows -t)' \
+    --bind 'ctrl-g:change-prompt(⚙️  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" session-rows -c)' \
     --bind 'ctrl-f:change-prompt(🔎  )+reload(fd -H -d 2 -t d -E .Trash --format "$SESH_FZF_PATH_FORMAT" . "$HOME")' \
     --bind 'ctrl-e:change-prompt(🤖  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" agents)' \
     --bind 'ctrl-r:become(printf "resume\t\n")' \
-    --bind 'ctrl-d:execute-silent(if [ {1} = tmux ] || [ {1} = running ]; then tmux kill-session -t "="{2}; fi)+change-prompt(⚡  )+reload(sesh list --icons --format "$SESH_FZF_FORMAT")' \
+    --bind 'ctrl-d:execute-silent(case {1} in tmux|running) tmux kill-session -t {2} || tmux display-message "Session is no longer available";; esac)+change-prompt(⚡  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" session-rows)' \
     --preview-window 'right,55%,<97(down,40%)' \
-    --preview 'if [ {1} = agent ]; then sh "$SESH_TMUX_PICKER_SCRIPT" agent-preview {2}; else sesh preview -- {2}; fi'
+    --preview 'case {1} in agent) sh "$SESH_TMUX_PICKER_SCRIPT" agent-preview {2};; tmux|running) tmux capture-pane -ep -t {2}: 2>/dev/null || printf "Session is no longer available.\n";; *) sesh preview -- {s2};; esac'
 }
 
 open_resume() {
   choices=$(
-    for app in pi claude opencode codex; do
+    for app in pi claude opencode codex cursor-agent; do
       command -v "$app" >/dev/null && printf '%s\n' "$app"
     done
   )
   if [ -z "$choices" ]; then
-    printf 'No supported agent CLI found on PATH (Pi, Claude Code, OpenCode, Codex).\n' >&2
+    printf 'No supported agent CLI found on PATH (Pi, Claude Code, OpenCode, Codex, Cursor).\n' >&2
     return 1
   fi
 
@@ -191,6 +207,7 @@ while :; do
   source=${selection%%"$tab"*}
   target=${selection#*"$tab"}
   case $source in
+    tmux|running) tmux switch-client -t "$target:" && exit 0; break ;;
     agent) tmux switch-client -t "$target" && exit 0; break ;;
     resume) open_resume ;;
     prompt-path) open_path ;;
