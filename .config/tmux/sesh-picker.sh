@@ -133,9 +133,12 @@ pick_session() {
 
 open_resume() {
   choices=$(
-    for app in pi claude opencode codex cursor-agent; do
+    for app in pi claude opencode codex; do
       command -v "$app" >/dev/null && printf '%s\n' "$app"
     done
+    if command -v agent >/dev/null || command -v cursor-agent >/dev/null; then
+      printf '%s\n' agent
+    fi
   )
   if [ -z "$choices" ]; then
     printf 'No supported agent CLI found on PATH (Pi, Claude Code, OpenCode, Codex, Cursor).\n' >&2

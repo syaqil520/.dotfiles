@@ -31,6 +31,7 @@ scan_agents() {
     arg = basename(arg)
     sub(/\.(js|mjs|cjs|exe)$/, "", arg)
     if (arg == "pi-coding-agent") return "pi"
+    if (arg == "agent") return "cursor-agent"
     if (arg ~ /^(pi|claude|codex|opencode|cursor-agent)$/) return arg
     return ""
   }
