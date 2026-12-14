@@ -38,6 +38,8 @@ keybind = super+physical:nine=text:\x189
 keybind = super+k=text:\x18\x4b
 # <prefix>+a (open agent picker)
 keybind = super+shift+a=text:\x18\x61
+# <prefix>+G (open Lazygit popup; replaces Ghostty Find Next)
+keybind = super+g=text:\x18\x47
 # <perfix>+l (switch to last session)
 keybind = super+l=text:\x18\x4c
 keybind = shift+enter=text:\x1b\r
