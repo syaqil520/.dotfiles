@@ -1,0 +1,28 @@
+# First-install preferences. ZenNotes manages the live config.toml separately.
+config_version = 1
+
+[vim]
+yank_to_clipboard = true
+which_key_hint_timeout_ms = 2000
+
+[editor]
+scroll_off = 10
+time_format = "12h"
+completed_task_style = "strikethrough"
+line_number_mode = "relative"
+line_number_position = "edge"
+preview_smooth_scroll = false
+
+[appearance]
+theme_family = "apple"
+theme_id = "apple-dark"
+show_window_title_bar = false
+
+[view]
+workflows_enabled = true
+quick_note_date_title = true
+
+[keymaps]
+"vim.leaderAtlas" = ""
+"vim.leaderCloudConflicts" = ""
+"vim.leaderHideToTray" = ""
