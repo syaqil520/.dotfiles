@@ -23,6 +23,30 @@ stow_dotfiles() {
   stow --dir="$repo_dir" --target="$HOME" --no-folding "$@" --stow .
 }
 
+link_pi_file() {
+  local source="$1" target="$2"
+  mkdir -p "${target%/*}"
+  if [[ -L "$target" && "$(readlink "$target")" == "$source" ]]; then
+    return
+  fi
+  if [[ -e "$target" || -L "$target" ]]; then
+    printf 'Leaving existing Pi file untouched: %s\n' "$target"
+    return
+  fi
+  ln -s "$source" "$target"
+  printf 'Linked Pi config: %s\n' "$target"
+}
+
+link_pi_config() {
+  link_pi_file "$repo_dir/.config/pi/extensions/arnative-footer.ts" "$HOME/.pi/agent/extensions/arnative-footer.ts"
+  link_pi_file "$repo_dir/.config/pi/agent/settings.json" "$HOME/.pi/agent/settings.json"
+  link_pi_file "$repo_dir/.config/pi/agent/keybindings.json" "$HOME/.pi/agent/keybindings.json"
+  # Keep package-managed settings local: the extension may add account-specific values.
+  if [[ ! -e "$HOME/.pi/agent/pi-usage.json" ]]; then
+    cp "$repo_dir/.config/pi/agent/pi-usage.defaults.json" "$HOME/.pi/agent/pi-usage.json"
+  fi
+}
+
 check_links() {
   stow_dotfiles --simulate --verbose || fail \
     'Stow could not link the dotfiles. Review its output, back up any conflicting files, and rerun.'
@@ -42,7 +66,7 @@ case "${1:-}" in
     [[ $# -eq 1 ]] || fail 'Use --help for usage.'
     log 'Homebrew packages'
     cat "$brewfile"
-    log 'Other steps: install mise runtimes, TPM, and AeroSpace Swipe'
+    log 'Other steps: install mise runtimes and TPM'
     if command -v stow >/dev/null; then
       log "Preview links into $HOME"
       check_links
@@ -99,6 +123,7 @@ brew bundle install --file="$brewfile" --no-upgrade
 
 log 'Link dotfiles'
 stow_dotfiles
+link_pi_config
 
 log 'Install runtimes and tools from .config/mise/config.toml'
 MISE_GLOBAL_CONFIG_FILE="$repo_dir/.config/mise/config.toml" mise --cd "$HOME" install
@@ -109,14 +134,5 @@ if [[ ! -f "$tpm_dir/tpm" ]]; then
   git clone https://github.com/tmux-plugins/tpm.git "$tpm_dir"
 fi
 
-log 'Install AeroSpace Swipe'
-swipe_dir="$HOME/.local/share/aerospace-swipe"
-swipe_agent="$HOME/Library/LaunchAgents/com.acsandmann.swipe.plist"
-if [[ ! -f "$swipe_agent" ]]; then
-  if [[ ! -d "$swipe_dir/.git" ]]; then
-    git clone https://github.com/acsandmann/aerospace-swipe.git "$swipe_dir"
-  fi
-  make -C "$swipe_dir" install
-fi
 
 log 'Setup complete. See README.md for first-launch steps and permissions.'
