@@ -106,6 +106,44 @@ for key, direction in pairs(directions) do
     end, { reads = { "workspaceWindows", "frames" }, label = "Focus floating window " .. direction })
 end
 
+-- Size and center selected floating windows once, when they open.
+local openingWidth, openingHeight = 850, 600
+local xcodeBundleId = "com.apple.dt.Xcode"
+wm.on("window.open", function(event)
+    for _, window in ipairs(event.windows or {}) do
+        if window.id ~= event.id then
+            continue
+        end
+        if not window.floating or window.fullscreen or window.minimized then
+            return
+        end
+        -- Only Xcode's File > Open picker gets this size, not Settings or Welcome.
+        if event.bundleId == xcodeBundleId and window.title ~= "Open" then
+            return
+        end
+        for _, monitor in ipairs(event.monitors or {}) do
+            local visible = monitor.visibleFrame
+            if monitor.id == window.monitor and visible then
+                -- Xcode's Open panel enforces a wider minimum on this build.
+                local preferredWidth = if event.bundleId == xcodeBundleId then 870 else openingWidth
+                local width = math.min(preferredWidth, visible.width)
+                local height = math.min(openingHeight, visible.height)
+                wm.dispatch("window", "set-floating-frame", window.id, {
+                    x = math.floor(visible.x + (visible.width - width) / 2),
+                    y = math.floor(visible.y + (visible.height - height) / 2),
+                    width = width,
+                    height = height,
+                })
+                return
+            end
+        end
+        return
+    end
+end, {
+    reads = { "windows", "monitors", "frames" },
+    filter = { bundleId = { "com.apple.finder", "com.apple.Preview", "com.apple.keychainaccess", xcodeBundleId } },
+})
+
 local function resizeFocused(ctx: ConfigContext, grow: boolean)
     for _, window in ipairs(ctx.workspaceWindows or {}) do
         if window.id ~= ctx.windowId then

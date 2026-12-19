@@ -1,6 +1,62 @@
 --!strict
 local settings: OmniWMSettings = {
     appRules = {
+        -- Float Xcode dialogs and pickers, not editor/workspace windows.
+        {
+            bundleId = "com.apple.dt.Xcode",
+            id = "BE8302BE-D4D6-474E-ACFF-C40FACC8EBD2",
+            axRole = "AXWindow",
+            axSubrole = "AXDialog", -- Settings changes its title with the selected pane.
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.dt.Xcode",
+            id = "60D13587-6A46-4AA2-B3A8-09EA4A79A26F",
+            axRole = "AXWindow",
+            axSubrole = "AXStandardWindow",
+            titleRegex = "^Welcome to Xcode$",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.dt.Xcode",
+            id = "F7EC6545-4CEF-4D3D-BB5E-18B52DCDA387",
+            axRole = "AXWindow",
+            axSubrole = "AXStandardWindow",
+            titleRegex = "^Open$",
+            layout = "float",
+        },
+        -- Match the AeroSpace Finder rule by bundle ID, regardless of window title.
+        {
+            bundleId = "com.apple.finder",
+            id = "2B356342-3730-4352-AC6E-433A335F4D18",
+            layout = "float",
+        },
+        -- Small standalone utilities.
+        {
+            bundleId = "com.apple.systempreferences",
+            id = "DE59082D-9A6C-4BC4-ABD0-42B23511D080",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.calculator",
+            id = "BF30A11A-52C8-4686-9616-E687353A0304",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.ActivityMonitor",
+            id = "C2DA5937-41D7-4F9C-98D5-879777233F87",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.Preview",
+            id = "2C318BD6-D315-435E-BF52-1E206FF7FEC1",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.keychainaccess",
+            id = "003D7349-F853-474C-8A3A-E47307A375B0",
+            layout = "float",
+        },
         {
             bundleId = "com.openai.codex",
             id = "6A31F08A-4051-4354-B439-42F4C71894A3",
