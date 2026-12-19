@@ -54,10 +54,16 @@ return { -- Highlight, edit, and navigate code
       },
     },
     config = function(_, opts)
-      -- install parsers from custom opts.ensure_installed
-      require("nvim-treesitter").install(opts.ensure_installed)
+      local treesitter = require("nvim-treesitter")
+      treesitter.install(opts.ensure_installed)
 
-      --  start parsers for filetypes
+      local function has_parser(bufnr, lang)
+        -- A missing parser can throw or return nil, depending on the Neovim version.
+        local ok, parser = pcall(vim.treesitter.get_parser, bufnr, lang)
+        return ok and parser ~= nil
+      end
+
+      -- Start parsers for filetypes
       local ts_filetypes = vim
         .iter(opts.ensure_installed)
         :map(function(lang)
@@ -68,6 +74,9 @@ return { -- Highlight, edit, and navigate code
       vim.api.nvim_create_autocmd({ "FileType" }, {
         pattern = ts_filetypes,
         callback = function(event)
+          if not has_parser(event.buf) then
+            return
+          end
           vim.treesitter.start(event.buf)
           -- enable fold
           vim.wo[0][0].foldexpr = "v:lua.vim.treesitter.foldexpr()"
@@ -104,17 +113,14 @@ return { -- Highlight, edit, and navigate code
             return -- Parser not available, skip silently
           end
 
-          local parser_installed = pcall(vim.treesitter.get_parser, bufnr, parser_name)
-
-          if not parser_installed then
-            -- If not installed, install parser synchronously
-            require("nvim-treesitter").install({ parser_name }):wait(30000)
+          if not has_parser(bufnr, parser_name) then
+            -- A failed or timed-out install should not prevent the buffer from opening.
+            pcall(function()
+              treesitter.install({ parser_name }):wait(30000)
+            end)
           end
 
-          -- let's check again
-          parser_installed = pcall(vim.treesitter.get_parser, bufnr, parser_name)
-
-          if parser_installed then
+          if has_parser(bufnr, parser_name) then
             -- Start treesitter for this buffer
             vim.treesitter.start(bufnr, parser_name)
             -- enable fold
