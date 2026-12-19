@@ -22,3 +22,7 @@ startup_command = "nvim ."
 name = "dotfiles"
 path = "~/dotfiles"
 startup_command = "nvim ."
+
+[[session]]
+name = "knowledge-vault"
+path = "~/workspace/notes/knowledge-vault"
