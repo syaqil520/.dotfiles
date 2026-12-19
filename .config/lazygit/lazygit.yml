@@ -4,4 +4,37 @@ gui:
   showRandomTip: false
   showCommandLog: false
   nerdFontsVersion: "3"
+  theme:
+    # NvChad Base46 OneDark. The pane background inherits the terminal color.
+    defaultFgColor:
+      - "#abb2bf"
+    activeBorderColor:
+      - "#61afef"
+      - bold
+    inactiveBorderColor:
+      - "#6f737b"
+    searchingActiveBorderColor:
+      - "#e7c787"
+      - bold
+    optionsTextColor:
+      - "#61afef"
+    selectedLineBgColor:
+      - "#353b45"
+    selectedLineFgColor:
+      - "#c8ccd4"
+      - bold
+    inactiveViewSelectedLineBgColor:
+      - "#2d3139"
+    unstagedChangesColor:
+      - "#e06c75"
+    cherryPickedCommitFgColor:
+      - "#1e222a"
+    cherryPickedCommitBgColor:
+      - "#56b6c2"
+    markedBaseCommitFgColor:
+      - "#1e222a"
+    markedBaseCommitBgColor:
+      - "#e7c787"
+    authorColors:
+      "*": "#81a1c1"
 disableStartupPopups: false
