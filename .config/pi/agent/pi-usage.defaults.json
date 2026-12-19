@@ -1,0 +1,6 @@
+{
+  "codexStatusPercentage": "used",
+  "statuslineDisplay": {
+    "countdown": "{window}:{value} ↻{reset}"
+  }
+}

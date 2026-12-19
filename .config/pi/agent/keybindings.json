@@ -1,0 +1,16 @@
+{
+  "$schema": "https://pi.dev/schemas/keybindings.schema.json",
+  "tui.input.newLine": "shift+enter",
+  "tui.input.tab": "tab",
+  "tui.editor.historyPrevious": "ctrl+p",
+  "tui.editor.historyNext": "ctrl+n",
+  "tui.select.up": [
+    "up",
+    "ctrl+p"
+  ],
+  "tui.select.down": [
+    "down",
+    "ctrl+n"
+  ],
+  "app.model.select": "alt+m"
+}
