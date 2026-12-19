@@ -47,6 +47,15 @@ link_pi_config() {
   fi
 }
 
+seed_zennotes_config() {
+  local target="$HOME/.config/zennotes/config.toml"
+  if [[ -e "$target" || -L "$target" ]]; then
+    return
+  fi
+  mkdir -p "${target%/*}"
+  cp -n "$repo_dir/.config/zennotes/config.defaults.toml" "$target"
+}
+
 check_links() {
   stow_dotfiles --simulate --verbose || fail \
     'Stow could not link the dotfiles. Review its output, back up any conflicting files, and rerun.'
@@ -66,7 +75,7 @@ case "${1:-}" in
     [[ $# -eq 1 ]] || fail 'Use --help for usage.'
     log 'Homebrew packages'
     cat "$brewfile"
-    log 'Other steps: install mise runtimes and TPM'
+    log 'Other steps: seed missing ZenNotes config, install mise runtimes and TPM'
     if command -v stow >/dev/null; then
       log "Preview links into $HOME"
       check_links
@@ -124,6 +133,7 @@ brew bundle install --file="$brewfile" --no-upgrade
 log 'Link dotfiles'
 stow_dotfiles
 link_pi_config
+seed_zennotes_config
 
 log 'Install runtimes and tools from .config/mise/config.toml'
 MISE_GLOBAL_CONFIG_FILE="$repo_dir/.config/mise/config.toml" mise --cd "$HOME" install
