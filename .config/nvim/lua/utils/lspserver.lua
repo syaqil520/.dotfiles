@@ -123,17 +123,7 @@ M.servers = {
     },
   },
   yamlls = { filetypes = { "yaml", "yaml.docker-compose", "yaml.gitlab" } },
-  taplo = {
-    settings = {
-      taplo = {
-        schema = {
-          associations = {
-            [".*sesh\\.toml$"] = "https://github.com/joshmedeski/sesh/raw/main/sesh.schema.json",
-          },
-        },
-      },
-    },
-  },
+  tombi = {},
 }
 
 M.external_server = {
