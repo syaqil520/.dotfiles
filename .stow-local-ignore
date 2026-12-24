@@ -17,6 +17,7 @@ vscode/
 ^/\.config/karabiner/automatic_backups$
 ^/\.config/tmux/plugins$
 ^/\.config/zennotes/config\.defaults\.toml$
+^/\.config/zsh/local\.zsh$
 
 CVS
 \.\#.+       # CVS conflict files / emacs lock files

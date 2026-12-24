@@ -8,59 +8,40 @@ fi
 export LC_ALL=en_US.UTF-8
 export LANG=en_US.UTF-8
 
+# Keep the first occurrence of each entry when starting nested shells.
+typeset -U path PATH
+
 if [[ -x /opt/homebrew/bin/brew ]]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
 elif [[ -x /usr/local/bin/brew ]]; then
   eval "$(/usr/local/bin/brew shellenv)"
 fi
 
-# setup zinit package manager
-ZINIT_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}/zinit/zinit.git"
-[ ! -d $ZINIT_HOME ] && mkdir -p "$(dirname $ZINIT_HOME)"
-[ ! -d $ZINIT_HOME/.git ] && git clone https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
-source "${ZINIT_HOME}/zinit.zsh"
+# Standalone tool installs (Homebrew tools are already on PATH).
+export PATH="$HOME/.local/bin:$PATH"
+[[ ! -d "$HOME/.opencode/bin" ]] || export PATH="$HOME/.opencode/bin:$PATH"
 
-# Add in zsh plugins
-zinit light Aloxaf/fzf-tab
-zinit light zsh-users/zsh-syntax-highlighting
-zinit light zsh-users/zsh-autosuggestions
-zi ice depth=1; zi light romkatv/powerlevel10k
+# Set up Zinit, but keep the shell usable if the install fails.
+ZINIT_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/zinit/zinit.git"
+if [[ ! -r "$ZINIT_HOME/zinit.zsh" ]] && (( $+commands[git] )); then
+  mkdir -p -- "${ZINIT_HOME:h}" && git clone https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
+fi
 
-zi snippet OMZP::git
-zi snippet OMZP::sudo
+if [[ -r "$ZINIT_HOME/zinit.zsh" ]] && source "$ZINIT_HOME/zinit.zsh"; then
+  zinit ice depth=1
+  zinit light romkatv/powerlevel10k
+  zinit snippet OMZP::git
+  unalias gst gco 2>/dev/null
+  zinit snippet OMZP::sudo
+  zinit cdclear -q # Prefer the native Git completion over the snippet's.
+fi
 
-zi cdclear -q # <- forget completions provided up to this moment
-
-# Load completions
+# Load completions before adding completion widgets.
 autoload -Uz compinit && compinit
+(( $+functions[zinit] )) && zinit cdreplay -q
 
-zinit cdreplay -q
-
-# alias
-alias  cls='clear' # clear terminal
-alias  l='eza -lh  --icons=auto' # long list
-alias ls='eza -1   --icons=auto' # short list
-alias la='eza -1a   --icons=auto' # short list
-alias ll='eza -lha --icons=auto --sort=name --group-directories-first' # long list all
-alias ld='eza -lhD --icons=auto' # long list dirs
-alias lt='eza --icons=auto --tree' # list folder as tree
-alias lgit='lazygit'
-alias ldocker='lazydocker'
-alias lsql='lazysql'
-alias v="nvim"
-alias mkdir='mkdir -p' # Always mkdir a path (this doesn't inhibit functionality to make a single dir)
-
-# Handy change dir shortcuts
-alias ..='cd ..'
-alias ...='cd ../..'
-alias .3='cd ../../..'
-alias .4='cd ../../../..'
-alias .5='cd ../../../../..'
-
-# set emac mode in terminal
+# Use Emacs-style line editing.
 bindkey -e
-bindkey '^[[1;3C' forward-word
-bindkey '^[[1;3D' backward-word
 
 # History
 HISTSIZE=5000
@@ -79,8 +60,7 @@ setopt hist_find_no_dups
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
 zstyle ':completion:*' menu no
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
-zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
+zstyle ':fzf-tab:complete:(cd|__zoxide_z):*' fzf-preview 'if (( $+commands[eza] )); then eza --color=always -- "$realpath"; else command ls -l -- "$realpath"; fi'
 zstyle ':completion:*:git-checkout:*' sort false
 zstyle ':fzf-tab:*' use-fzf-default-opts yes
 export FZF_DEFAULT_OPTS=" \
@@ -89,35 +69,49 @@ export FZF_DEFAULT_OPTS=" \
   --color=marker:#61afef,fg+:#abb2bf,prompt:#c678dd,hl+:#e06c75 \
   --color=selected-bg:#42464e \
   --color=border:#353b45,label:#abb2bf \
---border
---color border: #353b45"
-
-# Sesh picker
-sp() {
-  local session
-  session=$(sesh list -t -c | fzf --height 40% --reverse --border-label ' sesh ' --border --prompt '⚡  ') || return 0
-  [[ -n "$session" ]] || return 0
-  sesh connect -- "$session"
-}
+  --border"
 
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
-# Standalone tool installs (Homebrew tools are already on PATH).
-export PATH="$HOME/.local/bin:$PATH"
-[[ ! -d "$HOME/.opencode/bin" ]] || export PATH="$HOME/.opencode/bin:$PATH"
+# Shell integrations are optional on fresh installs.
+if (( $+commands[zoxide] )); then
+  eval "$(zoxide init --cmd cd zsh)"
+fi
+if (( $+commands[fzf] )); then
+  eval "$(fzf --zsh)"
+fi
+if (( $+commands[rbenv] )); then
+  eval "$(rbenv init - --no-rehash zsh)"
+fi
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
 
-# shell integration
-eval "$(zoxide init --cmd cd zsh)"
-eval "$(fzf --zsh)"
-eval "$(rbenv init - --no-rehash zsh)"
-eval "$(mise activate zsh)"
+if (( $+functions[zinit] )); then
+  # Load after fzf so Tab uses fzf-tab without losing fzf's Ctrl+R/Ctrl+T.
+  if (( $+commands[fzf] )); then
+    zinit light Aloxaf/fzf-tab
+  fi
+  zinit light zsh-users/zsh-autosuggestions
+  zinit light zsh-users/zsh-syntax-highlighting
+fi
 
-# set editor as nvim
-export EDITOR="nvim"
-export VISUAL="nvim"
+# Default editor and optional Android SDK.
+export EDITOR=nvim
+export VISUAL=nvim
 
-# Android 
-export ANDROID_HOME=$HOME/Library/Android/sdk
-export PATH=$PATH:$ANDROID_HOME/emulator
-export PATH=$PATH:$ANDROID_HOME/platform-tools
+if [[ -d "${ANDROID_HOME:-$HOME/Library/Android/sdk}" ]]; then
+  export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+  [[ ! -d "$ANDROID_HOME/emulator" ]] || path+=("$ANDROID_HOME/emulator")
+  [[ ! -d "$ANDROID_HOME/platform-tools" ]] || path+=("$ANDROID_HOME/platform-tools")
+fi
+
+# Shared shortcuts are linked here by Stow.
+[[ ! -r "$HOME/.config/zsh/aliases.zsh" ]] || source "$HOME/.config/zsh/aliases.zsh"
+[[ ! -r "$HOME/.config/zsh/functions.zsh" ]] || source "$HOME/.config/zsh/functions.zsh"
+
+# Machine-local overrides run last and are not managed by Stow.
+if [[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/local.zsh" ]]; then
+  source "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/local.zsh"
+fi

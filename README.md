@@ -17,7 +17,7 @@ Stow stops when it encounters an existing file it can't link, such as a local `~
 
 - **ZenNotes:** Setup copies [custom preferences](.config/zennotes/config.defaults.toml) to `~/.config/zennotes/config.toml` only if no config exists. ZenNotes manages the live file; Stow still links the custom `nvchad-onedark` theme. If you still use the old config symlink, save its contents and replace the link with a regular file. If the link is already broken after pulling, recover the old file from Git or remove the broken link and rerun setup to use the seed.
 
-- Open a new Zsh terminal for Zinit to download shell plugins. Run `p10k configure` if you want a local Powerlevel10k prompt config.
+- Open a new Zsh terminal for Zinit to download shell plugins. Run `p10k configure` if you want a local Powerlevel10k prompt config. Shared aliases and functions live in [`.config/zsh/`](.config/zsh/). For machine-specific overrides, create `~/.config/zsh/local.zsh` (or `$XDG_CONFIG_HOME/zsh/local.zsh` when set). It loads last and is excluded from Git and Stow.
 - Open tmux and press `Ctrl-x`, then `Shift-i` to install its plugins. Open Neovim to install its plugins, then run `:MasonToolsInstall` for language servers and other editor tools.
 - Run `gh auth login`, then `gh extension install dlvhdr/gh-dash` if you use `gh dash`. Sign in to Claude Code or OpenCode if you use them.
 - Open AeroSpace, Karabiner-Elements, and Docker Desktop and approve any macOS permissions they need.
