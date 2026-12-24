@@ -18,7 +18,7 @@ local rex_pane = vim.env.TERM_PROGRAM == "rex" and not vim.env.TMUX and vim.env.
 for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
   local lhs = "<C-" .. key .. ">"
   if rex_pane then
-    map("n", lhs, function()
+    map({ "n", "i", "t" }, lhs, function()
       if vim.fn.winnr(key) ~= vim.fn.winnr() then
         vim.cmd.wincmd(key)
       else
