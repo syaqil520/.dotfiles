@@ -1,6 +1,7 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import type { Component } from "@earendil-works/pi-tui";
+import { stripTerminalSequences, Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 const formatTokens = (value: number): string => {
   if (value < 1_000) return String(value);
@@ -35,7 +36,107 @@ function codexQuota(status: string, theme: ExtensionContext["ui"]["theme"]): str
   return `${theme.fg("accent", "Codex")}  ${parts.join(theme.fg("dim", "  ·  "))}`;
 }
 
+const RUN_SUMMARY = "arnative-run-summary";
+const exactTokens = new Intl.NumberFormat("en-US");
+
+function elapsedText(ms: number): string {
+  const seconds = Math.floor(ms / 1_000);
+  if (seconds < 60) return `${(ms / 1_000).toFixed(1)}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = `${minutes % 60}m ${seconds % 60}s`;
+  return minutes < 60 ? rest : `${Math.floor(minutes / 60)}h ${rest}`;
+}
+
+function reportedTokens(total: unknown): number {
+  return typeof total === "number" && Number.isFinite(total) && total > 0 ? total : 0;
+}
+
+class TimedToolResult implements Component {
+  constructor(readonly inner: Component, private readonly timing: (text: string) => string, private readonly durationMs?: number) {}
+
+  render(width: number): readonly string[] {
+    const lines = this.inner.render(width);
+    const last = lines.at(-1);
+    const timer = last && stripTerminalSequences(last).trim();
+    if (timer && /^Took (?:\d+h )?(?:\d+m )?\d+(?:\.\d+)?s$/.test(timer)) {
+      return [...lines.slice(0, -1), truncateToWidth(this.timing(timer), width)];
+    }
+    if (this.durationMs === undefined) return lines;
+    return [...lines, truncateToWidth(this.timing(`Took ${elapsedText(this.durationMs)}`), width)];
+  }
+
+  invalidate() { this.inner.invalidate(); }
+  handleInput(data: string) { this.inner.handleInput?.(data); }
+  handleMouse(event: Parameters<NonNullable<Component["handleMouse"]>>[0]) { return this.inner.handleMouse?.(event); }
+}
+
 export default function (pi: ExtensionAPI) {
+  let run: { started: number; total: number } | undefined;
+  const toolTokens = new Map<string, number>();
+
+  const restoreToolTokens = (_event: unknown, ctx: ExtensionContext) => {
+    toolTokens.clear();
+    for (const entry of ctx.sessionManager.getBranch()) {
+      if (entry.type !== "message" || entry.message.role !== "toolResult") continue;
+      const total = reportedTokens(entry.message.usage?.totalTokens);
+      if (total) toolTokens.set(entry.message.toolCallId, total);
+    }
+  };
+  pi.on("session_start", restoreToolTokens);
+  pi.on("session_tree", restoreToolTokens);
+  pi.on("tool_execution_end", (event) => {
+    if (event.parentToolCallId) return;
+    const total = reportedTokens(event.result?.usage?.totalTokens);
+    if (total) toolTokens.set(event.toolCallId, total);
+  });
+
+  pi.registerToolRenderer((_name, next) => {
+    const original = next();
+    const renderResult = original?.renderResult;
+    if (!renderResult) return original;
+    return {
+      ...original,
+      renderResult(result, options, theme, context) {
+        const previous = context.lastComponent;
+        const inner = renderResult(result, options, theme, {
+          ...context,
+          lastComponent: previous instanceof TimedToolResult ? previous.inner : previous,
+        });
+        const total = options.isPartial ? 0 : toolTokens.get(context.toolCallId);
+        return total
+          ? new TimedToolResult(inner, (text) => theme.fg("muted", `${text} · ${exactTokens.format(total)} tokens`), context.durationMs)
+          : inner;
+      },
+    };
+  });
+
+  pi.registerEntryRenderer<{ durationMs: number; total: number }>(RUN_SUMMARY, (entry, _options, theme) => {
+    if (!entry.data) return undefined;
+    const { durationMs, total } = entry.data;
+    const tokens = total ? ` · ${exactTokens.format(total)} tokens` : "";
+    return new Text(theme.fg("muted", `Took ${elapsedText(durationMs)}${tokens}`), 1, 0);
+  });
+
+  pi.on("agent_start", (_event, ctx) => {
+    if (ctx.mode === "tui") run ??= { started: performance.now(), total: 0 };
+  });
+
+  pi.on("message_end", (event) => {
+    const message = event.message;
+    if (message.role !== "assistant" && message.role !== "toolResult") return;
+    const total = reportedTokens(message.usage?.totalTokens);
+    if (message.role === "toolResult" && total) toolTokens.set(message.toolCallId, total);
+    if (run) run.total += total;
+  });
+
+  pi.on("agent_settled", () => {
+    if (!run) return;
+    // Custom entries show in the transcript without adding to the model prompt.
+    pi.appendEntry(RUN_SUMMARY, { durationMs: performance.now() - run.started, total: run.total });
+    run = undefined;
+  });
+  pi.on("session_shutdown", () => { run = undefined; });
+
   const install = (ctx: ExtensionContext) => {
     if (!ctx.hasUI) return;
 

@@ -9,11 +9,7 @@
     "openai-codex/gpt-6.2-astra"
   ],
   "packages": [
-    "npm:pi-mcp-adapter",
     "npm:pi-web-access",
     "npm:@narumitw/pi-usage"
-  ],
-  "extensions": [
-    "-builtin:mcp"
   ]
 }
