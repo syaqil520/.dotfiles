@@ -11,6 +11,11 @@ macos-option-as-alt = true
 # Window settings
 window-padding-x = 5
 window-padding-y = 5
+quit-after-last-window-closed = true
+
+# On app launch, reconnect to a running tmux session or start workspace via Sesh.
+# Starting the tmux server triggers the existing Continuum/Resurrect auto-restore.
+initial-command = shell:/bin/sh -c 'export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; session=$(sesh list -t --no-cache --format "{session}" | head -n 1); exec sesh connect -- "${session:-workspace}"'
 
 keybind = ctrl+period=text:\x1b[46;5u
 
