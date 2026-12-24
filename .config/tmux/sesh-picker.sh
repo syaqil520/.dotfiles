@@ -5,7 +5,10 @@ resolve_path() {
     /*) printf '%s\n' "$1" ;;
     '~') printf '%s\n' "$HOME" ;;
     '~/'*) printf '%s\n' "$HOME/${1#\~/}" ;;
-    *) printf '%s\n' "$HOME/$1" ;;
+    *)
+      base=${2:-$HOME}
+      printf '%s/%s\n' "${base%/}" "$1"
+      ;;
   esac
 }
 
@@ -16,6 +19,7 @@ path_rows() {
     *) prefix=; leaf=$1 ;;
   esac
   parent=$(resolve_path "$prefix")
+  [ -d "$parent" ] || return 0
   for entry in "${parent%/}/$leaf"*/; do
     [ -d "$entry" ] || continue
     name=${entry%/}
@@ -81,34 +85,58 @@ session_rows() {
 }
 
 case ${1:-} in
+  find-preview) sesh preview -- "$(resolve_path "$3" "$2")"; exit $? ;;
   path-rows) path_rows "$2"; exit 0 ;;
   session-rows) shift; session_rows "$@"; exit $? ;;
   agents) agent_rows; exit $? ;;
   agent-preview) agent_preview "$2" | LC_ALL=C tr -d '\000-\010\013-\037\177'; exit $? ;;
 esac
 
+# Ghostty sends Ctrl+X then the shortcut key for Cmd+K/A/G. A tmux
+# display-popup receives those bytes itself, so tmux's prefix bindings cannot
+# close it. Treat Ctrl+X as a close request in every fzf screen.
+fzf() {
+  result=$(command fzf --bind 'ctrl-x:become(printf __SESH_POPUP_CLOSE__)' "$@")
+  status=$?
+  [ "$status" -eq 0 ] || return "$status"
+  [ "$result" = '__SESH_POPUP_CLOSE__' ] && return 4
+  printf '%s\n' "$result"
+}
+
 # Keep the row type and target separate from the displayed label.
-SESH_FZF_PATH_FORMAT=$(printf 'path\t{}\t{}')
 SESH_TMUX_PICKER_SCRIPT=$0
-export SESH_FZF_PATH_FORMAT SESH_TMUX_PICKER_SCRIPT
+export SESH_TMUX_PICKER_SCRIPT
 
 shortcut_badges() {
   size=$(stty size 2>/dev/null </dev/tty) || size=
-  gap=' '
-  # On narrow popups, use the icon itself to separate the key and label.
-  [ "${size##* }" -ge 78 ] 2>/dev/null || gap=
+  columns=${size##* }
+  [ "${columns:-0}" -gt 2 ] 2>/dev/null || columns=80
+  available=$((columns - 2))
   # Key, icon, label, and OneDark accent background for each badge.
   set -- '^A' '󰀻' all     '97;175;239' \
          '^T' '' tmux    '86;182;194' \
-         '^G' '' configs '198;120;221' \
+         '^G' '' saved   '198;120;221' \
+         '^Z' '󰉋' zoxide  '152;195;121' \
          '^D' '󰆴' kill    '224;108;117' \
          '^F' '' find    '231;198;135' \
          '^O' '' other   '222;140;146' \
+         '^/' '󰈈' preview '171;178;191' \
          '^E' '󰚩' agents  '209;154;102' \
          '^R' '󰑙' resume  '152;195;121'
+  used=0
   while [ "$#" -gt 0 ]; do
-    printf '\033[38;2;30;34;42;48;2;%sm%s%s%s%s%s\033[0m ' \
-      "$4" "$1" "$gap" "$2" "$gap" "$3"
+    width=$((${#1} + ${#3} + 3)) # Two spaces and a single-cell icon.
+    if [ "$used" -gt 0 ]; then
+      if [ "$((used + 1 + width))" -gt "$available" ]; then
+        printf '\n'
+        used=0
+      else
+        printf ' '
+        used=$((used + 1))
+      fi
+    fi
+    printf '\033[38;2;30;34;42;48;2;%sm%s %s %s\033[0m' "$4" "$1" "$2" "$3"
+    used=$((used + width))
     shift 4
   done
 }
@@ -118,12 +146,14 @@ pick_session() {
     --no-multi --no-sort --ansi --with-shell '/bin/sh -c' --prompt '⚡  ' \
     --delimiter '\t' --with-nth 3.. --accept-nth 1,2 \
     --header "$(shortcut_badges)" \
-    --bind 'tab:down,btab:up' \
+    --bind 'tab:down,btab:up,ctrl-n:down,ctrl-p:up' \
     --bind 'ctrl-o:become(printf "prompt-path\t\n")' \
+    --bind 'ctrl-/:toggle-preview' \
     --bind 'ctrl-a:change-prompt(⚡  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" session-rows)' \
     --bind 'ctrl-t:change-prompt(🪟  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" session-rows -t)' \
     --bind 'ctrl-g:change-prompt(⚙️  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" session-rows -c)' \
-    --bind 'ctrl-f:change-prompt(🔎  )+reload(fd -H -d 2 -t d -E .Trash --format "$SESH_FZF_PATH_FORMAT" . "$HOME")' \
+    --bind 'ctrl-z:change-prompt(📁  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" session-rows -z)' \
+    --bind 'ctrl-f:become(printf "find-path\t\n")' \
     --bind 'ctrl-e:change-prompt(🤖  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" agents)' \
     --bind 'ctrl-r:become(printf "resume\t\n")' \
     --bind 'ctrl-d:execute-silent(case {1} in tmux|running) tmux kill-session -t {2} || tmux display-message "Session is no longer available";; esac)+change-prompt(⚡  )+reload(sh "$SESH_TMUX_PICKER_SCRIPT" session-rows)' \
@@ -146,7 +176,10 @@ open_resume() {
   fi
 
   app=$(printf '%s\n' "$choices" | fzf --no-multi --no-sort --layout=reverse \
-    --prompt 'Resume › ' --header "Choose an agent to browse saved conversations in $PWD") || return 2
+    --prompt 'Resume › ' --header "Choose an agent to browse saved conversations in $PWD") || case $? in
+      4) return 4 ;;
+      *) return 2 ;;
+    esac
   # A new window leaves the restored shell and any running agents untouched.
   tmux new-window -n "$app resume" -c "$PWD" /bin/sh "${0%/*}/agent-resume.sh" "$app" "$PWD"
 }
@@ -168,42 +201,109 @@ confirm_path() {
 $1" --bind 'tab:down,btab:up'
 }
 
+open_directory() {
+  if [ -d "$1" ]; then
+    sesh connect -- "$1" || return 1
+    return 0
+  fi
+  if [ -e "${1%/}" ] || [ -L "${1%/}" ]; then
+    return 3
+  fi
+  choice=$(confirm_path "$1") || case $? in
+    4) return 4 ;;
+    130) return 2 ;;
+    *) return 1 ;;
+  esac
+  [ "$choice" = 'Create directory and open session' ] || return 2
+  sesh mkdir -- "$1" || return 1
+}
+
 open_path() {
   query=
   help='Paths start in ~   ↑↓ Select   Tab Complete   Enter Use path   Esc Back'
   header=$help
   while :; do
     query=$(browse_paths "$query" "$header") || case $? in
+      4) return 4 ;;
       130) return 2 ;; # Esc returns to the session picker.
       *) return 1 ;;
     esac
     header=$help
     [ -n "$query" ] || continue
     path=$(resolve_path "$query")
-    if [ -d "$path" ]; then
-      sesh connect -- "$path" || return 1
-      return 0
-    fi
-    if [ -e "${path%/}" ] || [ -L "${path%/}" ]; then
-      header="$help
-Not a directory: $path"
-      continue
-    fi
-    choice=$(confirm_path "$path") || case $? in
-      130) continue ;;
+    open_directory "$path" && return 0
+    case $? in
+      2) continue ;;
+      3) header="$help
+Not a directory: $path" ;;
+      4) return 4 ;;
       *) return 1 ;;
     esac
-    if [ "$choice" = 'Create directory and open session' ]; then
-      sesh mkdir -- "$path" || return 1
-      return 0
-    fi
+  done
+}
+
+browse_find() {
+  fd -H -d 2 -t d -E .Trash --base-directory "$1" --format '{}' . |
+    SESH_TMUX_FIND_ROOT=$1 fzf --layout=reverse --no-multi --no-sort --ansi \
+      --with-shell '/bin/sh -c' --query="$2" --prompt '🔎  ' --header "$3" \
+      --bind 'enter:accept-or-print-query,ctrl-n:down,ctrl-p:up' \
+      --bind 'ctrl-o:become(printf "%s\n" {q})' \
+      --bind 'tab:become(printf "down\n%s\n" {})' \
+      --bind 'shift-tab:become(printf "up\n.")' \
+      --bind 'ctrl-/:toggle-preview' \
+      --preview-window 'right,55%,<97(down,40%)' \
+      --preview 'sh "$SESH_TMUX_PICKER_SCRIPT" find-preview "$SESH_TMUX_FIND_ROOT" {}'
+}
+
+find_path() {
+  scope=$HOME
+  query=
+  notice=
+  newline='
+'
+  while :; do
+    selected=$(browse_find "$scope" "$query" "Find in $scope
+Tab Browse folder   Shift+Tab Up   Enter Open or create   Ctrl+O Use typed path   Esc Back$notice") || case $? in
+      4) return 4 ;;
+      1|130) return 2 ;;
+      *) return 1 ;;
+    esac
+    notice=
+    case $selected in
+      "down$newline"*)
+        folder=$(resolve_path "${selected#*"$newline"}" "$scope")
+        if [ -d "$folder" ]; then
+          scope=$folder
+          query=
+        else
+          notice="$newline${folder##*/} is no longer available."
+        fi
+        continue ;;
+      "up$newline"*)
+        if [ "$scope" != "$HOME" ]; then
+          scope=${scope%/*}
+          scope=${scope:-/}
+        fi
+        query=
+        continue ;;
+    esac
+    [ -n "$selected" ] || continue
+    query=$selected
+    path=$(resolve_path "$query" "$scope")
+    open_directory "$path" && return 0
+    case $? in
+      2) continue ;;
+      3) notice="${newline}Not a directory: $path" ;;
+      4) return 4 ;;
+      *) return 1 ;;
+    esac
   done
 }
 
 tab=$(printf '\t')
 while :; do
   selection=$(pick_session) || case $? in
-    1|130) exit 0 ;; # No match or cancelled.
+    1|4|130) exit 0 ;; # No match, shortcut toggle, or cancelled.
     *) break ;;
   esac
   [ -n "$selection" ] || exit 0
@@ -214,10 +314,11 @@ while :; do
     agent) tmux switch-client -t "$target" && exit 0; break ;;
     resume) open_resume ;;
     prompt-path) open_path ;;
+    find-path) find_path ;;
     *) sesh connect -- "$target" && exit 0; break ;;
   esac
   case $? in
-    0) exit 0 ;;
+    0|4) exit 0 ;;
     2) continue ;;
     *) break ;;
   esac

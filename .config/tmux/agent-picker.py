@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 import unicodedata
 
 
@@ -120,8 +120,8 @@ class Pane(NamedTuple):
     pid: str
     command: str
     accepts_input: bool
-    screen: str | None
-    permission: Permission | None
+    screen: Optional[str]
+    permission: Optional[Permission]
 
 
 def pane_info(target, *, review=False):
@@ -173,14 +173,29 @@ def shortcut_badges(columns):
     gap = " " if columns >= 80 else ""
 
     def box(label, icon, color, key):
-        return f"\033[38;2;30;34;42;48;2;{rgb(color)}m^{key.upper()}{gap}{icon}{gap}{label}\033[0m"
+        caption = f"^{key.upper()}{gap}{icon}{gap}{label}"
+        return f"\033[38;2;30;34;42;48;2;{rgb(color)}m{caption}\033[0m", len(caption)
 
-    filters = [box("all", "󰀻", "61afef", "a")]
-    filters.extend(box(label, *style) for label, style in STATES.items())
-    actions = [box("review / reply", "󰍩", "c678dd", "o"), box("refresh", "󰑓", "56b6c2", "r")]
-    if columns < 67:
-        return "\n".join(" ".join(row) for row in (filters[:4], filters[4:], actions))
-    return " ".join(filters) + "\n" + " ".join(actions)
+    badges = [box("all", "󰀻", "61afef", "a")]
+    badges.extend(box(label, *style) for label, style in STATES.items())
+    badges.append(box("refresh", "󰑓", "56b6c2", "r"))
+    available = max(1, columns - 2)  # Leave room for fzf's header inset.
+
+    def width(row):
+        return sum(cells for _, cells in row) + max(0, len(row) - 1)
+
+    rows = [badges[:4], badges[4:]]
+    if any(width(row) > available for row in rows):
+        rows = [[]]
+        for badge in badges:
+            if rows[-1] and width([*rows[-1], badge]) > available:
+                rows.append([])
+            rows[-1].append(badge)
+    lines = [" ".join(styled for styled, _ in row) for row in rows]
+    actions = ["Ctrl+O · Review / reply", "Ctrl+/ · Preview"]
+    action_line = "   ".join(actions)
+    lines.extend([action_line] if len(action_line) <= available else actions)
+    return "\n".join(lines)
 
 
 def list_metadata():
@@ -196,12 +211,18 @@ def list_metadata():
 
 
 def agent_rows(filter_prompt):
-    status = next((s for s in STATES if prompt(s) == filter_prompt), None)
     panes = list_metadata()
     detected = detect_batch({fields[3]: fields[4] for _, fields in panes if fields[5] not in AGENTS})
+    return format_rows(filter_prompt, (
+        (target, resolve_pane(target, fields, foreground=detected.get(fields[3], "")))
+        for target, fields in panes
+    ))
+
+
+def format_rows(filter_prompt, panes):
+    status = next((s for s in STATES if prompt(s) == filter_prompt), None)
     entries = []
-    for target, fields in panes:
-        pane = resolve_pane(target, fields, foreground=detected.get(fields[3], ""))
+    for target, pane in panes:
         if not pane or (status and pane.state != status):
             continue
         icon, name = AGENTS[pane.app]
@@ -220,6 +241,10 @@ def rows(filter_prompt):
 
 def preview(target):
     pane = pane_info(target)
+    show_preview(pane, lambda: capture(target, history=60))
+
+
+def show_preview(pane, capture_recent, *, local=True):
     if not pane:
         print("Agent pane is no longer available. Ctrl+R refreshes the list.")
         return
@@ -227,20 +252,26 @@ def preview(target):
     if pane.message:
         print(text(f"Request / activity: {pane.message}"))
     print(text(pane.cwd))
-    repo = output("git", "-C", pane.cwd, "rev-parse", "--show-toplevel")
+    repo = output("git", "-C", pane.cwd, "rev-parse", "--show-toplevel") if local and pane.cwd else None
     if repo:
         branch = (output("git", "-C", pane.cwd, "symbolic-ref", "--quiet", "--short", "HEAD")
                   or output("git", "-C", pane.cwd, "rev-parse", "--short", "HEAD") or "")
         print(text(f"{Path(repo.rstrip()).name} · {branch.rstrip()}"))
     hint = " · Ctrl+O reviews replies" if pane.state == "blocked" else ""
     print(f"\nRecent output · Enter jumps{hint}\n")
-    print(text("\n".join((capture(target, history=60) or "").rstrip().splitlines()[-50:])))
+    print(text("\n".join((capture_recent() or "").rstrip().splitlines()[-50:])))
 
 
 def select_fzf(items, *args, env=None):
-    result = subprocess.run(["fzf", "--no-multi", "--no-sort", "--layout=reverse", *args],
+    # Ghostty sends Ctrl+X plus the shortcut key; tmux cannot handle its
+    # prefix binding while a display-popup owns the input. Close at any fzf depth.
+    result = subprocess.run(["fzf", "--no-multi", "--no-sort", "--layout=reverse",
+                             "--bind=ctrl-x:become(printf __AGENT_POPUP_CLOSE__)", *args],
                             input=items, encoding="utf-8", stdout=subprocess.PIPE, env=env)
-    return result.stdout.rstrip("\n") if result.returncode == 0 else ""
+    selection = result.stdout.rstrip("\n") if result.returncode == 0 else ""
+    if selection == "__AGENT_POPUP_CLOSE__":
+        raise SystemExit(0)
+    return selection
 
 
 def jump(target, client):
@@ -288,18 +319,18 @@ def send_reply(target, pane, keys):
                     f"send-keys -t {pane_id} {' '.join(keys)}"], check=True)
 
 
-def refresh_prompt(target, previous):
+def refresh_prompt(target, previous, inspect_pane):
     # The TUI may redraw after send-keys returns. Wait briefly for fresh output.
     deadline = time.monotonic() + 0.4
     while True:
-        pane = pane_info(target, review=True)
+        pane = inspect_pane(target, review=True)
         if pane != previous or time.monotonic() >= deadline:
             return pane
         time.sleep(0.05)
 
 
-def respond(target):
-    pane = pane_info(target, review=True)
+def respond(target, inspect_pane=pane_info, dispatch=send_reply):
+    pane = inspect_pane(target, review=True)
     if not has_prompt(pane):
         select_fzf("Back\n", "--no-input", "--header=No active blocked prompt to review. Enter jumps from the main list.")
         return
@@ -307,34 +338,39 @@ def respond(target):
         keys = review_choice(pane)
         if not keys:
             return
-        if pane_info(target, review=True) != pane:
+        if inspect_pane(target, review=True) != pane:
             select_fzf("Back\n", "--no-input", "--header=Prompt changed. No keys sent; refresh and review it again.")
             return
-        send_reply(target, pane, keys)
+        dispatch(target, pane, keys)
         if keys[-1] in {"Enter", "Escape"}:
             return
-        pane = refresh_prompt(target, pane)
+        pane = refresh_prompt(target, pane, inspect_pane)
 
 
 def pick(client):
-    wrapper = '"$TMUX_AGENT_PYTHON" "$TMUX_AGENT_PICKER"'
-    env = dict(os.environ, TMUX_AGENT_PYTHON=sys.executable, TMUX_AGENT_PICKER=str(SCRIPT))
+    selection = pick_target(SCRIPT, agent_rows)
+    if selection:
+        jump(selection, client)
+
+
+def pick_target(script, load_rows):
+    wrapper = '"$AGENT_PICKER_PYTHON" "$AGENT_PICKER_SCRIPT"'
+    env = dict(os.environ, AGENT_PICKER_PYTHON=sys.executable, AGENT_PICKER_SCRIPT=str(script))
     header = shortcut_badges(shutil.get_terminal_size().columns)
     filters = {"a": "all", **{key: state for state, (_, _, key) in STATES.items()}}
     args = [f"--bind=ctrl-{key}:change-prompt({prompt(state)})+reload-sync({wrapper} rows '{prompt(state)}')"
             for key, state in filters.items()]
     reload = f'reload-sync({wrapper} rows "$FZF_PROMPT")'
-    selection = select_fzf(
-        agent_rows(prompt("all")),
+    return select_fzf(
+        load_rows(prompt("all")),
         "--ansi", "--no-border", "--delimiter=\t", "--with-nth=2..", "--accept-nth=1",
         f"--header={header}", f"--prompt={prompt('all')}",
-        "--bind=tab:down,btab:up,shift-up:preview-up,shift-down:preview-down",
+        "--bind=tab:down,btab:up,ctrl-n:down,ctrl-p:up,shift-up:preview-up,shift-down:preview-down",
+        "--bind=ctrl-/:toggle-preview",
         "--preview-window=right,55%,<97(down,45%),wrap", f"--preview={wrapper} preview {{1}}",
         f"--bind=ctrl-r:{reload}", f"--bind=ctrl-o:execute({wrapper} respond {{1}})+{reload}",
         *args, env=env,
     )
-    if selection:
-        jump(selection, client)
 
 
 if __name__ == "__main__":
