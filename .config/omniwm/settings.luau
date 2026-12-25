@@ -275,6 +275,9 @@ local settings: OmniWMSettings = {
             "org.pqrs.Karabiner-Console-User-Server",
             "com.raycast.macos",
             "cc.ffitch.shottr",
+            "com.proxyman.devicemcp",
+            "notion.id",
+            "com.docker.docker",
         },
         nativeMenuBundleIDs = {
             "org.pqrs.Karabiner-Console-User-Server",
@@ -1499,7 +1502,7 @@ local settings: OmniWMSettings = {
     workspaces = {
         {
             id = "AD36F001-C57E-41A5-AC1D-DF5249D007F0",
-            layoutType = "default",
+            layoutType = "dwindle",
             monitorAssignment = {
                 type = "main",
             },

@@ -5,15 +5,29 @@ return {
                 "workspaces",
                 "scratchpads",
             },
-            leading = {},
+            leading = {
+                "apple-menu",
+                "app-menu",
+            },
             trailing = {
+                "omniwm",
+                "hidden-bar",
+                "media",
+                "bluetooth",
+                "wifi",
+                "volume",
+                "battery-details",
+                "control-center",
+                "notifications",
+                "clock",
             },
             workspaceBar = {
-                fullWidth = false,
+                fullWidth = true,
                 showFloatingWindows = true,
                 hideInNativeFullscreen = true,
                 systemStatsButton = true,
                 position = "overlappingMenuBar",
+                windowLevel = "floating",
             },
             widgets = {
                 workspaces = {
@@ -21,6 +35,7 @@ return {
                     indicator = "pills",
                     occupiedBackground = false,
                     showColumnGroups = false,
+                    hideInactiveIcons = false,
                 },
                 notifications = {
                     native = false,
@@ -28,12 +43,15 @@ return {
                 ["battery-details"] = {
                     percent = "inside",
                 },
+                clock = {
+                    icon = false,
+                },
             },
             priority = {
+                "app-menu",
                 "workspaces",
                 "scratchpads",
                 "hidden-bar",
-                "app-menu",
                 "apple-menu",
                 "clock",
                 "control-center",
@@ -42,8 +60,9 @@ return {
                 "wifi",
                 "volume",
                 "notifications",
-                "system-stats",
                 "media",
+                "bluetooth",
+                "system-stats",
                 "active-window",
             },
             hiddenBar = {

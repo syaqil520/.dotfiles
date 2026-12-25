@@ -8,7 +8,13 @@ for key, workspace in pairs(workspaceAliases) do
     wm.keymap.set("Option+Shift+" .. key, wm.cmd.moveToWorkspace(workspace))
 end
 
-wm.keymap.set("Option+Return", wm.act.launch({ "/usr/bin/open", "-n", "/Applications/Ghostty.app" }))
+wm.keymap.set("Option+Return", wm.act.launch({ "/usr/bin/open", "-n", "/Applications/Ghostty.app" }), { label = "Open Ghostty" })
+wm.keymap.set("Option+T", wm.act.launch({ "/bin/sh", "-c", [[
+    if /usr/bin/pgrep -x Rex >/dev/null; then
+        exec '/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex' do client.window.new
+    fi
+    exec /usr/bin/open -a /Applications/Rex.app
+]] }), { label = "Open new Rex window" })
 wm.keymap.set("Option+F", wm.act.launch({ "/usr/bin/open", "-n", "/Applications/Firefox.app" }))
 
 -- Move without changing group membership. Niri can reorder a stack vertically;
