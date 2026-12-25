@@ -9,6 +9,9 @@ rex.bind("ctrl+x>ctrl+p", "client.tab.previous")
 rex.bind("ctrl+x>,", "client.tab.rename")
 rex.bind("ctrl+x>shift+4", "session.rename")
 rex.bind("ctrl+x>m", "pane.zoom")
+rex.bind("ctrl+x>=", "pane.balance")
+rex.bind("ctrl+x>x", "pane.close")
+rex.bind("ctrl+x>[", "pane.copy_mode.enter")
 
 -- Close the focused macOS window, not a Rex tab or session.
 rex.bind("cmd+shift+w", "client.window.close")
@@ -18,6 +21,35 @@ rex.bind("ctrl+x>left", "pane.move.left")
 rex.bind("ctrl+x>down", "pane.move.down")
 rex.bind("ctrl+x>up", "pane.move.up")
 rex.bind("ctrl+x>right", "pane.move.right")
+
+-- Prefix + < / > moves the active tab one place left / right.
+local function reorder_tab(direction)
+  return function(ctx)
+    if not ctx.session_id then return end
+    local view = assert(rex.session.view{})
+    local windows = view.windows or {}
+    for i, window in ipairs(windows) do
+      if window.window_id == view.active_window_id then
+        local target = direction == "left" and i - 1 or i + 1
+        if target < 1 or target > #windows then return end
+        local before = direction == "left" and windows[target].window_id
+          or (windows[target + 1] and windows[target + 1].window_id)
+        assert(rex.call("session.move_window", {
+          session_id = ctx.session_id,
+          window_id = window.window_id,
+          before_window_id = before,
+        }))
+        return
+      end
+    end
+  end
+end
+
+rex.action{ name = "tab_reorder_left", title = "Move Tab Left", run = reorder_tab("left") }
+rex.action{ name = "tab_reorder_right", title = "Move Tab Right", run = reorder_tab("right") }
+rex.bind("ctrl+x>shift+,", "tab_reorder_left")
+rex.bind("ctrl+x>shift+.", "tab_reorder_right")
+
 rex.bind("ctrl+x>h", "pane.focus.left")
 rex.bind("ctrl+x>j", "pane.focus.down")
 rex.bind("ctrl+x>k", "pane.focus.up")
@@ -241,9 +273,18 @@ rex.action{
   category = "Sessions",
   run = function(ctx)
     if not ctx.session_id or not ctx.client_id then return end
+    local sessions = assert(rex.call("session.list", {})).sessions or {}
+    local has_other_session = false
+    for _, session in ipairs(sessions) do
+      if session.session_id ~= ctx.session_id then
+        has_other_session = true
+        break
+      end
+    end
+    if not has_other_session then return end
+
     local previous = last_session_state(ctx, "read")
     if previous and previous ~= ctx.session_id then
-      local sessions = assert(rex.call("session.list", {})).sessions or {}
       for _, session in ipairs(sessions) do
         if session.session_id == previous then
           last_session_state(ctx, "record", ctx.session_id)
